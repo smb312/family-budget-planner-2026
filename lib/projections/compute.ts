@@ -55,18 +55,17 @@ export function computeProjection(inputs: ProjectionInputs): ProjectionResult {
       const override = overrideMap.get(overrideKey("income", src.id, month));
       const grossThisMonth = override ?? grown;
 
-      const contrib = Math.min(
-        Number(src.retirement_contribution_amount),
-        Math.max(grossThisMonth, 0)
-      );
+      // Take-home model: monthly_amount is already net of taxes and 401k.
+      // The contribution does not come out of take-home; it's a separate
+      // transfer that flows directly from gross pay to the retirement
+      // account, never touching checking.
+      const contrib = Number(src.retirement_contribution_amount);
       const match = Number(src.employer_match_amount);
 
-      const netToDeposit = grossThisMonth - contrib;
-
-      // Credit deposit account (or fallback cash)
+      // Credit deposit account (or fallback cash) with full take-home.
       const depositId = src.deposit_account_id ?? cashFallback;
       if (depositId && balances[depositId] !== undefined) {
-        balances[depositId] += netToDeposit;
+        balances[depositId] += grossThisMonth;
       }
 
       // Credit retirement account if specified (employee + employer)
@@ -113,8 +112,11 @@ export function computeProjection(inputs: ProjectionInputs): ProjectionResult {
     }
 
     const totalAssets = Object.values(balances).reduce((s, v) => s + v, 0);
+    // Net flow into cash accounts. Contributions/match flow into retirement
+    // accounts via a separate credit and are tracked separately, so they
+    // don't appear here.
     const netCashFlow =
-      monthIncome - monthContributions + oneTimeIncome - monthExpenses - oneTimeExpenses;
+      monthIncome + oneTimeIncome - monthExpenses - oneTimeExpenses;
 
     result.push({
       month,

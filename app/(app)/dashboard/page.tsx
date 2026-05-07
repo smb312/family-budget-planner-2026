@@ -68,16 +68,15 @@ export default async function DashboardPage() {
 
   const startingNetWorth = accounts.reduce((s, a) => s + a.current_balance, 0);
   const endingNetWorth = months.at(-1)?.totalAssets ?? startingNetWorth;
-  const totalIncome = months.reduce((s, m) => s + m.income + m.oneTimeIncome, 0);
+  // Take-home (already net of taxes/401k) + one-time inflows.
+  const totalTakeHome = months.reduce((s, m) => s + m.income + m.oneTimeIncome, 0);
   const totalExpenses = months.reduce((s, m) => s + m.expenses + m.oneTimeExpenses, 0);
-  const totalContributions = months.reduce(
-    (s, m) => s + m.contributions + m.employerMatch,
-    0
-  );
-  const savingsRate =
-    totalIncome > 0
-      ? (totalIncome - totalExpenses) / totalIncome
-      : 0;
+  const totalContributions = months.reduce((s, m) => s + m.contributions, 0);
+  const totalEmployerMatch = months.reduce((s, m) => s + m.employerMatch, 0);
+  // Effective inflow includes the 401k that bypassed checking, plus the
+  // employer match added on top — i.e., total household productive money in.
+  const totalInflow = totalTakeHome + totalContributions + totalEmployerMatch;
+  const savingsRate = totalInflow > 0 ? (totalInflow - totalExpenses) / totalInflow : 0;
 
   const firstMonth = months[0];
   const lastMonth = months.at(-1);
@@ -100,11 +99,11 @@ export default async function DashboardPage() {
           value={formatMoney(endingNetWorth)}
           delta={endingNetWorth - startingNetWorth}
         />
-        <Stat label="Avg monthly income" value={formatMoney(totalIncome / PROJECTION_MONTHS)} />
         <Stat
-          label="Savings rate"
-          value={`${(savingsRate * 100).toFixed(1)}%`}
+          label="Avg monthly take-home"
+          value={formatMoney(totalTakeHome / PROJECTION_MONTHS)}
         />
+        <Stat label="Savings rate" value={`${(savingsRate * 100).toFixed(1)}%`} />
       </div>
 
       <Card>
@@ -128,20 +127,16 @@ export default async function DashboardPage() {
           <CardTitle className="text-base">24-month totals</CardTitle>
         </CardHeader>
         <CardContent className="grid gap-3 text-sm md:grid-cols-2 lg:grid-cols-4">
-          <Line label="Total income" value={formatMoney(totalIncome)} />
+          <Line label="Total take-home" value={formatMoney(totalTakeHome)} />
           <Line label="Total expenses" value={formatMoney(totalExpenses)} />
           <Line
             label="Retirement contributions"
-            value={formatMoney(totalContributions)}
+            value={formatMoney(totalContributions + totalEmployerMatch)}
           />
           <Line
             label="Net cash flow"
-            value={formatMoney(totalIncome - totalExpenses - totalContributions)}
-            tone={
-              totalIncome - totalExpenses - totalContributions >= 0
-                ? "positive"
-                : "negative"
-            }
+            value={formatMoney(totalTakeHome - totalExpenses)}
+            tone={totalTakeHome - totalExpenses >= 0 ? "positive" : "negative"}
           />
         </CardContent>
       </Card>

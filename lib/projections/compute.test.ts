@@ -100,11 +100,14 @@ describe("computeProjection", () => {
     expect(r.months[0].byAccount["ck"]).toBeCloseTo(1010, 6);
   });
 
-  it("applies recurring income net of contribution to deposit account", () => {
+  it("deposits take-home in full and transfers contribution + match to retirement", () => {
+    // monthly_amount represents take-home (already net of tax and 401k).
+    // The contribution does not come out of take-home; it flows directly
+    // from gross pay to retirement.
     const checking = account({ id: "ck", is_primary_cash: true, current_balance: 0 });
     const ret = account({ id: "rt", type: "retirement", accepts_contributions: true });
     const src = income({
-      monthly_amount: 5000,
+      monthly_amount: 5000, // take-home
       retirement_contribution_amount: 1000,
       employer_match_amount: 250,
       deposit_account_id: "ck",
@@ -122,8 +125,8 @@ describe("computeProjection", () => {
     expect(r.months[0].income).toBe(5000);
     expect(r.months[0].contributions).toBe(1000);
     expect(r.months[0].employerMatch).toBe(250);
-    // checking gains 5000 - 1000 = 4000, retirement gains 1000 + 250 = 1250
-    expect(r.months[0].byAccount["ck"]).toBeCloseTo(4000, 6);
+    // Checking gains the full take-home; retirement gains contrib + match.
+    expect(r.months[0].byAccount["ck"]).toBeCloseTo(5000, 6);
     expect(r.months[0].byAccount["rt"]).toBeCloseTo(1250, 6);
   });
 
@@ -244,5 +247,33 @@ describe("computeProjection", () => {
     });
     expect(r.months[0].netCashFlow).toBe(2000);
     expect(r.months[0].totalAssets).toBeCloseTo(2000, 6);
+  });
+
+  it("treats contributions as a separate transfer (does not subtract from take-home)", () => {
+    const ck = account({ id: "ck", is_primary_cash: true });
+    const rt = account({ id: "rt", type: "retirement", accepts_contributions: true });
+    const src = income({
+      monthly_amount: 4000,
+      retirement_contribution_amount: 1500,
+      employer_match_amount: 500,
+      deposit_account_id: "ck",
+      retirement_account_id: "rt",
+    });
+    const r = computeProjection({
+      accounts: [ck, rt],
+      income: [src],
+      expenses: [expense({ monthly_amount: 3000, debit_account_id: "ck" })],
+      overrides: [],
+      events: [],
+      startMonth: START,
+      months: 1,
+    });
+    // netCashFlow = take-home - expenses (contributions don't reduce cash)
+    expect(r.months[0].netCashFlow).toBe(1000);
+    // Cash gains 4000 - 3000 = 1000; retirement gains 1500 + 500 = 2000.
+    expect(r.months[0].byAccount["ck"]).toBeCloseTo(1000, 6);
+    expect(r.months[0].byAccount["rt"]).toBeCloseTo(2000, 6);
+    // Total assets = 1000 + 2000.
+    expect(r.months[0].totalAssets).toBeCloseTo(3000, 6);
   });
 });

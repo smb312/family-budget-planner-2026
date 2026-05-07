@@ -93,7 +93,8 @@ export function IncomeClient({ householdId, scenarioId, initialIncome, accounts 
         <div>
           <h1 className="text-2xl font-semibold">Income</h1>
           <p className="text-sm text-muted-foreground">
-            Recurring monthly income. Today&apos;s total:{" "}
+            Enter <span className="font-medium text-foreground">take-home pay</span>{" "}
+            (after taxes & 401k). Today&apos;s total:{" "}
             <span className="font-medium text-foreground">{formatMoney(monthlyTotal)}</span>/mo
           </p>
         </div>
@@ -179,12 +180,15 @@ function IncomeRow({
           <Input value={value.name} onChange={(e) => set("name", e.target.value)} />
         </div>
         <div className="space-y-1">
-          <Label>Monthly amount ($)</Label>
+          <Label>Monthly take-home ($)</Label>
           <Input
             type="number" inputMode="decimal" step="0.01"
             value={value.monthly_amount}
             onChange={(e) => set("monthly_amount", Number(e.target.value))}
           />
+          <p className="text-xs text-muted-foreground">
+            What lands in checking after tax & 401k withholding.
+          </p>
         </div>
 
         <div className="space-y-1">
@@ -221,6 +225,9 @@ function IncomeRow({
             value={value.retirement_contribution_amount}
             onChange={(e) => set("retirement_contribution_amount", Number(e.target.value))}
           />
+          <p className="text-xs text-muted-foreground">
+            Pre-tax dollars; flows directly to retirement, not via checking.
+          </p>
         </div>
         <div className="space-y-1">
           <Label>Employer match ($/mo)</Label>
